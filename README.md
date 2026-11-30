@@ -1,97 +1,113 @@
-# `dtach-auto` — Interactive SSH Session Management
+# `burp-guard` — Interactive SSH Session Persistence & Protection
 
-A modular Bash framework embedded within `~/.bashrc` that automatically prompts, creates, cleans, and attaches `dtach` persistent terminal sessions upon SSH login.
+A standalone Python 3.9+ program and modular shell integration for automated `dtach` terminal session management. Protects interactive SSH sessions and long-running console tasks from network disconnects, WiFi dropouts, and sudden connection burps.
 
 ---
 
 ## Features
 
+* **Zero Dotfile Pollution:** Replaces monolithic 260-line `.bashrc` blobs with a standalone Python binary and a clean, 10-line modular drop-in (`~/.bashrc.d/burp-guard.bash` or `/etc/profile.d/burp-guard.sh`).
 * **Default to New Session:** Defaults to creating a fresh session on login while keeping all existing sessions browsable.
-* **Smart Friendly Names:** Automatically assigns human-readable session names (e.g., `swift-falcon`) sourced from system dictionaries or built-in word lists.
-* **Accurate Attachment Detection:** Uses kernel-level socket queries (`ss -xla`) to count active UNIX domain socket connections, reliably distinguishing between attached and detached sessions without `/proc` scanning overhead.
-* **Process Replacement (`exec`):** Replaces the parent login shell with `dtach`, ensuring that detaching (`Ctrl+\`) cleanly terminates the SSH connection rather than leaving an orphaned idle shell.
-* **Dead Socket Cleanup:** Auto-detects and removes stale socket files from previous system reboots or crashed daemons.
-* **Custom Prompt (PS1) Integration:** Dynamically prepends the active `dtach` session name to your `PS1` prompt.
-* **Scoped Debugging (`DTACH_DEBUG`):** Toggle detailed execution tracing globally or within specific helper functions without polluting standard login output.
+* **Human-Friendly Session Names:** Automatically assigns intuitive names (e.g., `swift-falcon`, `quiet-forest`) sourced from system dictionaries or built-in word pools.
+* **Accurate Attachment Detection:** Uses kernel-level UNIX domain socket queries (`ss -xla`) to reliably distinguish between attached and detached sessions without `/proc` scanning overhead.
+* **Process Replacement (`exec`):** Replaces the login shell with `dtach`, ensuring that detaching (`Ctrl+\`) cleanly disconnects the SSH session rather than leaving an orphaned idle shell.
+* **Automatic Dead Socket Cleanup:** Auto-detects and removes stale socket files from previous reboots or terminated masters, logging removals to syslog.
+* **Prompt (`PS1`) Integration:** Dynamically prepends the active session identifier to your shell prompt (e.g. `swift-falcon: user@host:~$`).
+* **FHS & Standards Compliant:** Installs self-contained into `/opt/burp-guard/` with entrypoint symlinks in `/usr/local/bin/` (System Mode) or `~/.local/bin/` (User Mode) with automatic SELinux `restorecon` support.
 
 ---
 
-## Architecture Overview
+## Architecture & Layout
 
-The `.bashrc` implementation is structured into five distinct execution layers:
-
-| Layer | Component | Responsibility |
-| --- | --- | --- |
-| **1** | **Guard Clause** | Immediately returns if the shell is non-interactive (`$- != *i*`). |
-| **2** | **Environment & Config** | Sets `DTACH_DEBUG`, `PATH`, and tool completions (e.g., `jj`). |
-| **3** | **Helper Functions** | Self-contained utilities for logging, socket inspection, dead socket purging, and name generation. |
-| **4** | **Core Logic** | High-level orchestrator (`dtach_auto`), menu renderer, input validator, and branch dispatchers. |
-| **5** | **Entry Point & Prompt** | Modifies `PS1` inside active sessions and triggers `dtach_auto` on SSH login (`SSH_CONNECTION` / `SSH_CLIENT`). |
+```text
+burp-guard/
+├── deploy.sh                  # Installer for System Mode (/opt) or User Mode (~/.local)
+├── runners/
+│   └── build-zipapp.sh        # Packages src/burp_guard into executable burp-guard.pyz
+├── src/
+│   └── burp_guard/            # Python 3.9+ pure standard library package
+│       ├── __init__.py        # Version declaration (1.0.0)
+│       ├── cli.py             # CLI entrypoint (--list, --clean, --new, --attach)
+│       ├── menu.py            # Terminal UI and session selector menu
+│       ├── naming.py          # Friendly petname generator and input sanitizer
+│       └── session.py         # Socket inspection, dead socket cleanup, exec launcher
+├── conf/
+│   ├── bashrc.d/
+│   │   └── burp-guard.bash    # Modular shell drop-in hook
+│   └── legacy/                # Preserved monolithic dotfiles for reference
+├── tests/
+│   └── test_burp_guard.py     # Automated unit test suite
+└── guides/
+    └── jj_workflow_guide.md   # Jujutsu version control reference
+```
 
 ---
 
 ## Prerequisites
 
-* **`dtach`**: Minimalist terminal session emulator (`sudo apt install dtach` or `sudo dnf install dtach`).
+* **`python3`**: Python 3.9+ (uses Python standard library only; zero third-party `pip` dependencies).
+* **`dtach`**: Lightweight terminal session emulator (`sudo apt install dtach` or `sudo dnf install dtach`).
 * **`iproute2` (`ss`)**: Used for UNIX domain socket inspection.
-* **System Dictionary (Optional)**: `/usr/share/dict/words` or `/usr/share/dict/american-english` for friendly session naming.
 
 ---
 
 ## Installation
 
-Append the contents of the `dtach-auto` script to the end of your local or remote `~/.bashrc` file:
+### System Mode (Root / Sudo — Recommended for Multi-User Servers)
+Installs into `/opt/burp-guard/`, creates a global symlink in `/usr/local/bin/burp-guard`, and deploys `/etc/profile.d/burp-guard.sh`:
 
 ```bash
-cat dtach_auto.sh >> ~/.bashrc
-source ~/.bashrc
+sudo ./deploy.sh
+```
 
+### User Mode (Single User Account)
+Installs into `~/.local/bin/burp-guard` and configures modular `~/.bashrc.d/` drop-ins:
+
+```bash
+./deploy.sh
 ```
 
 ---
 
-## Configuration & Usage
+## CLI Usage
 
-### 1. Daily Usage
+While `burp-guard` runs automatically upon SSH login, it can also be invoked directly from the command line:
+
+```bash
+# 1. Interactive session menu (standard login workflow)
+burp-guard
+
+# 2. List active sessions on this host
+burp-guard --list
+
+# 3. Create and attach to a new session immediately (friendly name)
+burp-guard --new
+
+# 4. Create a session with a custom name
+burp-guard --new my-project
+
+# 5. Attach directly to an existing session
+burp-guard --attach swift-falcon
+
+# 6. Purge dead/stale socket files
+burp-guard --clean
+```
+
+---
+
+## Daily SSH Workflow
 
 When connecting to the server via SSH:
 
-1. The session menu displays all active host sessions alongside their creation times and status (`[detached]` vs `* [ATTACHED]`).
-2. Press **Enter** to accept default **Option 1** (Create a new session), or select a number corresponding to an existing session.
-3. If creating a new session, press **Enter** to accept the auto-generated friendly name or input a custom identifier.
-
 ```text
-=== dtach Sessions [Host: lake] ===
+=== dtach Available Sessions [Host: lake] ===
   1) [+] Create a new session
   2) swift-falcon (14:20 Aug 12)   [detached]
   3) quiet-forest (11:05 Aug 12) * [ATTACHED]
 
 Select session [1-3] (default 1): 
-
 ```
 
-### 2. Detaching
-
-To detach from a running session without terminating your terminal programs:
-
-* Press **`Ctrl+\`** (the default `dtach` detach character).
-* Because `dtach` replaces the parent shell via `exec`, detaching immediately drops the SSH connection.
-
-### 3. Debugging
-
-Enable execution logging by setting `export DTACH_DEBUG=1` in Layer 2 of `~/.bashrc`:
-
-```bash
-export DTACH_DEBUG=1
-
-```
-
-To debug a single function during maintenance without turning on global logging, declare a localized variable within that function:
-
-```bash
-dtach_cleanup_dead_sockets() {
-    local DTACH_DEBUG=1
-    # ...
-}
-
-```
+1. Press **Enter** to accept Option 1 (Create a new session), or choose a number to attach to an existing session.
+2. If creating a new session, press **Enter** to accept the auto-generated friendly name or type a custom name.
+3. To detach from a running session without terminating your work, press **`Ctrl+\`**.

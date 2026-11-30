@@ -1,0 +1,16 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build and dist outputs
+dist/
+
+# Backup and temp files
+*.bak
+*~
+
+# Exclude Zed editor standards, skills, and agent instructions
+.agents/
+AGENTS.md
+.zed/
