@@ -1,10 +1,9 @@
 """Interactive terminal UI and menu renderer for dtach session selection."""
 
-import os
-import shutil
+from __future__ import annotations
+
 import sys
 from pathlib import Path
-from typing import Optional
 
 from burp_guard.naming import generate_friendly_name, sanitize_session_name
 from burp_guard.session import SessionInfo
@@ -26,7 +25,7 @@ def interactive_select_session(
     host: str,
     socket_dir: Path,
     sessions: list[SessionInfo],
-) -> Optional[tuple[bool, str, Path]]:
+) -> tuple[bool, str, Path] | None:
     """Prompt operator to select an existing session or configure a new friendly session.
 
     Returns:

@@ -1,8 +1,8 @@
 """Unit test suite for burp-guard."""
 
-import os
+from __future__ import annotations
+
 import shutil
-import socket
 import sys
 import tempfile
 import time
@@ -14,7 +14,6 @@ src_dir = Path(__file__).resolve().parent.parent / "src"
 if str(src_dir) not in sys.path:
     sys.path.insert(0, str(src_dir))
 
-from burp_guard import __version__
 from burp_guard.cli import main
 from burp_guard.menu import render_menu
 from burp_guard.naming import generate_friendly_name, sanitize_session_name
@@ -22,7 +21,6 @@ from burp_guard.session import (
     SessionInfo,
     cleanup_dead_sockets,
     get_local_host,
-    list_active_sessions,
 )
 
 

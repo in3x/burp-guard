@@ -1,15 +1,15 @@
 """Socket inspection, dead socket purging, and dtach session process execution."""
 
+from __future__ import annotations
+
 import datetime
 import os
 import shutil
 import socket
 import subprocess
-import sys
 import syslog
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 
 @dataclass
@@ -35,7 +35,7 @@ def get_default_socket_dir() -> Path:
 def get_local_host() -> str:
     try:
         return socket.gethostname().split(".")[0]
-    except Exception:
+    except (OSError, KeyError, IndexError):
         return "host"
 
 
@@ -55,6 +55,7 @@ def query_active_unix_sockets() -> tuple[set[str], set[str]]:
                 capture_output=True,
                 text=True,
                 timeout=5,
+                check=False,
             )
             if res.returncode == 0:
                 counts: dict = {}
@@ -67,7 +68,7 @@ def query_active_unix_sockets() -> tuple[set[str], set[str]]:
                     if count >= 2:
                         attached.add(path_str)
                 return listening, attached
-        except Exception:
+        except (subprocess.SubprocessError, OSError):
             pass
 
     # Fallback to /proc/net/unix if ss is unavailable
@@ -96,7 +97,7 @@ def query_active_unix_sockets() -> tuple[set[str], set[str]]:
 def cleanup_dead_sockets(
     socket_dir: Path,
     host: str,
-    listening_sockets: Optional[set[str]] = None,
+    listening_sockets: set[str] | None = None,
 ) -> list[tuple[str, str]]:
     """Remove orphaned socket files that are no longer bound by an active dtach master.
 
@@ -116,7 +117,7 @@ def cleanup_dead_sockets(
         # Check against both resolved path and literal string
         if sock_str not in listening_sockets and str(sock) not in listening_sockets:
             raw_name = sock.stem
-            sess_name = raw_name[len(prefix):] if raw_name.startswith(prefix) else raw_name
+            sess_name = raw_name.removeprefix(prefix)
             try:
                 mtime = sock.stat().st_mtime
                 mod_time = datetime.datetime.fromtimestamp(mtime).strftime("%H:%M %b %d")
@@ -128,7 +129,7 @@ def cleanup_dead_sockets(
                 try:
                     syslog.openlog("burp-guard", syslog.LOG_PID, syslog.LOG_USER)
                     syslog.syslog(syslog.LOG_INFO, f"Removed dead socket: {sock.name}")
-                except Exception:
+                except (OSError, syslog.error):
                     pass
                 removed.append((sess_name, mod_time))
             except OSError:
@@ -158,7 +159,7 @@ def list_active_sessions(
             continue
 
         raw_name = sock.stem
-        sess_name = raw_name[len(prefix):] if raw_name.startswith(prefix) else raw_name
+        sess_name = raw_name.removeprefix(prefix)
         is_att = sock_str in attached or str(sock) in attached
         try:
             mtime = sock.stat().st_mtime
@@ -182,7 +183,7 @@ def launch_session(
     target_socket: Path,
     session_name: str,
     is_new: bool,
-    shell: Optional[str] = None,
+    shell: str | None = None,
 ) -> None:
     """Replace current process with dtach master (new) or client (attach)."""
     if not shutil.which("dtach"):

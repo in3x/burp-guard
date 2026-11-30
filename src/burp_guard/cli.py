@@ -1,11 +1,12 @@
 """Unified CLI entrypoint for burp-guard."""
 
+from __future__ import annotations
+
 import argparse
 import os
 import shutil
 import sys
 from pathlib import Path
-from typing import Optional
 
 from burp_guard import __version__
 from burp_guard.menu import interactive_select_session, render_menu
@@ -19,7 +20,7 @@ from burp_guard.session import (
 )
 
 
-def run_auto(socket_dir: Path, host: str, shell: Optional[str] = None) -> int:
+def run_auto(socket_dir: Path, host: str, shell: str | None = None) -> int:
     """Standard interactive login orchestrator (replaces dtach_auto in ~/.bashrc)."""
     if not shutil.which("dtach"):
         print("[-] Notice: dtach binary not found in PATH. Dropping to standard shell.", file=sys.stderr)
@@ -53,7 +54,7 @@ def run_auto(socket_dir: Path, host: str, shell: Optional[str] = None) -> int:
         user_shell = shell or os.environ.get("SHELL") or "/bin/bash"
         try:
             os.execvp(user_shell, [user_shell])
-        except Exception as e:
+        except OSError as e:
             print(f"[-] Error dropping to shell {user_shell}: {e}", file=sys.stderr)
             return 1
         return 0
@@ -63,14 +64,14 @@ def run_auto(socket_dir: Path, host: str, shell: Optional[str] = None) -> int:
     # 5. Launch / Exec dtach
     try:
         launch_session(target_socket, sess_name, is_new=is_new, shell=shell)
-    except Exception as e:
+    except (RuntimeError, OSError) as e:
         print(f"[-] Error launching dtach session: {e}", file=sys.stderr)
         return 1
 
     return 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="burp-guard",
         description="Interactive SSH session persistence and dtach terminal manager",

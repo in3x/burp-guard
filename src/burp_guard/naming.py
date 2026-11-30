@@ -1,10 +1,10 @@
 """Friendly petname generator and input sanitization for terminal sessions."""
 
-import os
+from __future__ import annotations
+
 import random
 import re
 from pathlib import Path
-from typing import Optional
 
 DEFAULT_ADJECTIVES: list[str] = [
     "amber", "bold", "bright", "calm", "cedar", "clever", "crisp", "eager",
