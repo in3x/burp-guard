@@ -9,7 +9,7 @@ import sys
 import syslog
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Set, Tuple
+from typing import Optional
 
 
 @dataclass
@@ -39,14 +39,14 @@ def get_local_host() -> str:
         return "host"
 
 
-def query_active_unix_sockets() -> Tuple[Set[str], Set[str]]:
+def query_active_unix_sockets() -> tuple[set[str], set[str]]:
     """Query kernel UNIX domain sockets using ss (or /proc/net/unix).
 
     Returns:
         (listening_sockets, attached_sockets)
     """
-    listening: Set[str] = set()
-    attached: Set[str] = set()
+    listening: set[str] = set()
+    attached: set[str] = set()
 
     if shutil.which("ss"):
         try:
@@ -96,8 +96,8 @@ def query_active_unix_sockets() -> Tuple[Set[str], Set[str]]:
 def cleanup_dead_sockets(
     socket_dir: Path,
     host: str,
-    listening_sockets: Optional[Set[str]] = None,
-) -> List[Tuple[str, str]]:
+    listening_sockets: Optional[set[str]] = None,
+) -> list[tuple[str, str]]:
     """Remove orphaned socket files that are no longer bound by an active dtach master.
 
     Returns:
@@ -106,7 +106,7 @@ def cleanup_dead_sockets(
     if listening_sockets is None:
         listening_sockets, _ = query_active_unix_sockets()
 
-    removed: List[Tuple[str, str]] = []
+    removed: list[tuple[str, str]] = []
     if not socket_dir.is_dir():
         return removed
 
@@ -140,7 +140,7 @@ def cleanup_dead_sockets(
 def list_active_sessions(
     socket_dir: Path,
     host: str,
-) -> List[SessionInfo]:
+) -> list[SessionInfo]:
     """Inspect socket directory and return active sessions sorted by newest mtime first."""
     if not socket_dir.is_dir():
         return []
@@ -149,7 +149,7 @@ def list_active_sessions(
     cleanup_dead_sockets(socket_dir, host, listening_sockets=listening)
 
     prefix = f"{host}__"
-    sessions: List[SessionInfo] = []
+    sessions: list[SessionInfo] = []
 
     for sock in socket_dir.glob(f"{prefix}*.sock"):
         sock_str = str(sock.resolve())

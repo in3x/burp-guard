@@ -4,13 +4,13 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Optional
 
 from burp_guard.naming import generate_friendly_name, sanitize_session_name
 from burp_guard.session import SessionInfo
 
 
-def render_menu(host: str, sessions: List[SessionInfo]) -> None:
+def render_menu(host: str, sessions: list[SessionInfo]) -> None:
     """Display active sessions menu matching the classic dtach-auto interface."""
     print(f"=== dtach Available Sessions [Host: {host}] ===")
     print("  1) [+] Create a new session")
@@ -25,8 +25,8 @@ def render_menu(host: str, sessions: List[SessionInfo]) -> None:
 def interactive_select_session(
     host: str,
     socket_dir: Path,
-    sessions: List[SessionInfo],
-) -> Optional[Tuple[bool, str, Path]]:
+    sessions: list[SessionInfo],
+) -> Optional[tuple[bool, str, Path]]:
     """Prompt operator to select an existing session or configure a new friendly session.
 
     Returns:

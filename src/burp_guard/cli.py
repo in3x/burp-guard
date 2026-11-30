@@ -5,7 +5,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from burp_guard import __version__
 from burp_guard.menu import interactive_select_session, render_menu
@@ -70,7 +70,7 @@ def run_auto(socket_dir: Path, host: str, shell: Optional[str] = None) -> int:
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="burp-guard",
         description="Interactive SSH session persistence and dtach terminal manager",

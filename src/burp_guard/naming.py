@@ -4,28 +4,28 @@ import os
 import random
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
-DEFAULT_ADJECTIVES: List[str] = [
+DEFAULT_ADJECTIVES: list[str] = [
     "amber", "bold", "bright", "calm", "cedar", "clever", "crisp", "eager",
     "frost", "gentle", "golden", "keen", "lunar", "noble", "quiet", "rapid",
     "rustic", "silver", "solar", "subtle", "swift", "tidal", "valiant", "vivid", "warm"
 ]
 
-DEFAULT_NOUNS: List[str] = [
+DEFAULT_NOUNS: list[str] = [
     "beacon", "canyon", "cliff", "comet", "falcon", "fjord", "forest", "glacier",
     "harbor", "haven", "island", "meadow", "orbit", "peak", "pine", "quarry",
     "ridge", "river", "shadow", "spire", "summit", "tundra", "valley", "voyage", "zephyr"
 ]
 
 
-def load_dictionary_words(min_len: int = 4, max_len: int = 8) -> List[str]:
+def load_dictionary_words(min_len: int = 4, max_len: int = 8) -> list[str]:
     """Load lowercase alphabetic words from system dictionary if available."""
     candidates = [
         Path("/usr/share/dict/words"),
         Path("/usr/share/dict/american-english"),
     ]
-    words: List[str] = []
+    words: list[str] = []
     for candidate in candidates:
         if candidate.is_file():
             try:
