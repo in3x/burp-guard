@@ -33,7 +33,7 @@ burp-guard/
 │       ├── naming.py          # Friendly petname generator and input sanitizer
 │       └── session.py         # Socket inspection, dead socket cleanup, exec launcher
 ├── conf/
-│   ├── ssh_config.example     # Client-side ~/.ssh/config templates
+│   ├── ssh-config.example     # Client-side ~/.ssh/config templates
 │   └── legacy/                # Preserved monolithic dotfiles for reference
 ├── tests/
 │   └── test_burp_guard.py     # Automated unit test suite

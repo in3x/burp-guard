@@ -129,7 +129,7 @@ def cleanup_dead_sockets(
                 try:
                     syslog.openlog("burp-guard", syslog.LOG_PID, syslog.LOG_USER)
                     syslog.syslog(syslog.LOG_INFO, f"Removed dead socket: {sock.name}")
-                except (OSError, syslog.error):
+                except OSError:
                     pass
                 removed.append((sess_name, mod_time))
             except OSError:
