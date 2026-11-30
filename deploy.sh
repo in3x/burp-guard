@@ -2,6 +2,11 @@
 # ==============================================================================
 # deploy.sh - Installer for burp-guard
 # Follows zed-standards for root (/opt + /usr/local/bin) and user (~/.local) modes
+#
+# IMPORTANT:
+#   This installer NEVER modifies remote shell startup files (~/.bashrc or /etc/profile.d).
+#   This guarantees zero interference with remote IDE proxies (Zed, VS Code Remote-SSH).
+#   Invocation is triggered on the client side via ~/.ssh/config RemoteCommand.
 # ==============================================================================
 set -euo pipefail
 
@@ -46,7 +51,6 @@ if [[ $EUID -eq 0 ]]; then
     OPT_BIN="${OPT_HOME}/bin"
     OPT_LIB="${OPT_HOME}/libexec"
     GLOBAL_BIN="/usr/local/bin/burp-guard"
-    PROFILE_D="/etc/profile.d/burp-guard.sh"
 
     echo ""
     echo " Target Hierarchy (System Mode):"
@@ -54,7 +58,6 @@ if [[ $EUID -eq 0 ]]; then
     echo "   Executables:     ${OPT_BIN}"
     echo "   Zipapp Binary:   ${OPT_LIB}/burp-guard.pyz"
     echo "   Global Symlink:  ${GLOBAL_BIN} -> ${OPT_BIN}/burp-guard"
-    echo "   Shell Drop-in:   ${PROFILE_D}"
     echo ""
 
     install -d -m 0755 "${OPT_BIN}"
@@ -65,9 +68,6 @@ if [[ $EUID -eq 0 ]]; then
     install -d -m 0755 /usr/local/bin
     ln -sf "${OPT_BIN}/burp-guard" "${GLOBAL_BIN}"
 
-    # Install system-wide shell profile drop-in
-    install -m 0644 "${REPO_DIR}/conf/bashrc.d/burp-guard.bash" "${PROFILE_D}"
-
     # Restore SELinux contexts on RHEL/CentOS if active
     if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
         if command -v restorecon >/dev/null 2>&1; then
@@ -77,65 +77,34 @@ if [[ $EUID -eq 0 ]]; then
     fi
 
     echo "[OK] System installation complete."
-    echo "     Command: ${GLOBAL_BIN}"
-    echo "     Active for all SSH sessions on next login."
+    echo "     Installed binary: ${GLOBAL_BIN}"
 
 else
     # User Mode (Non-Root)
     USER_BIN="${HOME}/.local/bin"
-    BASHRC_D="${HOME}/.bashrc.d"
-    DROPIN="${BASHRC_D}/burp-guard.bash"
 
     echo ""
     echo " Target Hierarchy (User Mode):"
     echo "   Executable:     ${USER_BIN}/burp-guard"
-    echo "   Shell Drop-in:  ${DROPIN}"
     echo ""
 
     install -d -m 0755 "${USER_BIN}"
     install -m 0755 "${REPO_DIR}/dist/burp-guard.pyz" "${USER_BIN}/burp-guard"
 
-    mkdir -p "${BASHRC_D}"
-    cp "${REPO_DIR}/conf/bashrc.d/burp-guard.bash" "${DROPIN}"
-    chmod 0644 "${DROPIN}"
-
-    # Check if ~/.bashrc loads ~/.bashrc.d
-    if [[ -f "${HOME}/.bashrc" ]] && ! grep -q '\.bashrc\.d' "${HOME}/.bashrc"; then
-        echo "===================================================================="
-        echo " [NOTICE] Enable modular ~/.bashrc.d configuration directory?"
-        echo "===================================================================="
-        echo " Why:     burp-guard hooks into SSH logins via ~/.bashrc.d/."
-        echo " Benefit: Keeps ~/.bashrc clean while loading modular environment drop-ins."
-        echo " Proposed addition to ~/.bashrc:"
-        echo ""
-        echo '   # Source ~/.bashrc.d drop-ins'
-        echo '   if [ -d ~/.bashrc.d ]; then'
-        echo '       for rc in ~/.bashrc.d/*; do'
-        echo '           [ -f "$rc" ] && . "$rc"'
-        echo '       done'
-        echo '       unset rc'
-        echo '   fi'
-        echo "===================================================================="
-        read -rp "Append this loader block to ~/.bashrc now? [y/N]: " confirm_bashrc
-        if [[ "$confirm_bashrc" =~ ^[Yy]$ ]]; then
-            cat <<'EOF' >> "${HOME}/.bashrc"
-
-# Source ~/.bashrc.d drop-ins
-if [ -d ~/.bashrc.d ]; then
-    for rc in ~/.bashrc.d/*; do
-        [ -f "$rc" ] && . "$rc"
-    done
-    unset rc
-fi
-EOF
-            echo "[+] Updated ~/.bashrc successfully."
-        else
-            echo "[-] Skipped updating ~/.bashrc. To enable manually, add to ~/.bashrc:"
-            echo '    [ -d ~/.bashrc.d ] && for rc in ~/.bashrc.d/*; do [ -f "$rc" ] && . "$rc"; done'
-        fi
-    fi
-
     echo "[OK] User installation complete."
-    echo "     Executable: ${USER_BIN}/burp-guard"
-    echo "     Run 'source ~/.bashrc' or reconnect via SSH to activate."
+    echo "     Installed binary: ${USER_BIN}/burp-guard"
 fi
+
+echo ""
+echo "===================================================================="
+echo " Client-Side Activation Instructions (~/.ssh/config)"
+echo "===================================================================="
+echo " To automatically trigger burp-guard on login WITHOUT breaking"
+echo " remote IDE proxies (like Zed), add this to your local ~/.ssh/config:"
+echo ""
+echo "   Host $(hostname -s)"
+echo "       RequestTTY force"
+echo "       RemoteCommand burp-guard"
+echo ""
+echo " See conf/ssh_config.example for more details."
+echo "===================================================================="

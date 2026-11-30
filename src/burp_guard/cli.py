@@ -48,6 +48,14 @@ def run_auto(socket_dir: Path, host: str, shell: Optional[str] = None) -> int:
     # 4. Prompt for selection
     selection = interactive_select_session(host, socket_dir, sessions)
     if not selection:
+        # User canceled (choice 0, Ctrl+C, Ctrl+D, or invalid selection)
+        # Drop gracefully to standard login shell so the operator is NEVER locked out
+        user_shell = shell or os.environ.get("SHELL") or "/bin/bash"
+        try:
+            os.execvp(user_shell, [user_shell])
+        except Exception as e:
+            print(f"[-] Error dropping to shell {user_shell}: {e}", file=sys.stderr)
+            return 1
         return 0
 
     is_new, sess_name, target_socket = selection

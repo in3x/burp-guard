@@ -1,0 +1,44 @@
+# ==============================================================================
+# burp-guard - Client SSH Configuration Examples (~/.ssh/config)
+#
+# Use one of the two patterns below on your local client machine to automatically
+# trigger burp-guard when logging into remote hosts WITHOUT modifying remote
+# shell startup files (~/.bashrc or /etc/profile.d).
+#
+# This ensures zero interference with remote IDE proxies (Zed, VS Code Remote-SSH,
+# or JetBrains Gateway) and automated scp/rsync pipelines.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# APPROACH 1: Transparent RemoteCommand (Recommended)
+#
+# Terminal SSH logins ("ssh lake") automatically force a TTY and invoke burp-guard.
+# When an IDE like Zed connects, it passes an explicit command string
+# (e.g. `ssh lake "sh -c ...zed-remote-server..."`), which OpenSSH treats as an
+# override over RemoteCommand, allowing the IDE server to bootstrap cleanly.
+# ------------------------------------------------------------------------------
+Host lake
+    HostName lake.dc.paradigm-works.com
+    User eric
+    IdentityFile ~/.ssh/pw-dc
+    RequestTTY force
+    RemoteCommand burp-guard
+
+# ------------------------------------------------------------------------------
+# APPROACH 2: Dedicated Protected Host Alias (100% Isolated)
+#
+# Provides complete physical separation:
+# - Point your IDEs, scp, and rsync tools to the base host: `lake`
+# - Launch protected interactive terminal sessions using: `ssh lake-guard` or `ssh g-lake`
+# ------------------------------------------------------------------------------
+Host lake-plain
+    HostName lake.dc.paradigm-works.com
+    User eric
+    IdentityFile ~/.ssh/pw-dc
+
+Host lake-guard g-lake
+    HostName lake.dc.paradigm-works.com
+    User eric
+    IdentityFile ~/.ssh/pw-dc
+    RequestTTY force
+    RemoteCommand burp-guard

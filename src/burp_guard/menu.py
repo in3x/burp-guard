@@ -18,6 +18,7 @@ def render_menu(host: str, sessions: List[SessionInfo]) -> None:
     for i, sess in enumerate(sessions, start=2):
         status_tag = " * [ATTACHED]" if sess.is_attached else "   [detached]"
         print(f"  {i}) {sess.name} ({sess.formatted_time}){status_tag}")
+    print("  0) Exit to standard login shell")
     print()
 
 
@@ -29,12 +30,12 @@ def interactive_select_session(
     """Prompt operator to select an existing session or configure a new friendly session.
 
     Returns:
-        (is_new, session_name, target_socket) or None if cancelled/invalid.
+        (is_new, session_name, target_socket) or None if cancelled/invalid (drops to shell).
     """
     total_options = len(sessions) + 1
     default_option = 1
 
-    prompt = f"Select session [1-{total_options}] (default {default_option}): "
+    prompt = f"Select session [0-{total_options}] (default {default_option}): "
     try:
         raw_choice = input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -50,8 +51,11 @@ def interactive_select_session(
             print("[-] Invalid numeric selection. Dropping to standard shell.", file=sys.stderr)
             return None
 
+    if choice == 0:
+        return None
+
     if choice < 1 or choice > total_options:
-        print(f"[-] Selection '{choice}' out of range [1-{total_options}].", file=sys.stderr)
+        print(f"[-] Selection '{choice}' out of range [0-{total_options}].", file=sys.stderr)
         return None
 
     if choice == 1:
